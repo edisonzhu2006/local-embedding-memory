@@ -8,12 +8,11 @@ This repository bundles the research write-ups alongside the code:
 
 | File | Description |
 |------|-------------|
-| `_RSS_2026__RAVEN__Visuo_Spatial_Temporal_Memory_System.pdf` | RAVEN paper (RSS 2026) |
-| `IW_PAPER_FINAL.md` | Independent Work final paper |
-| `IW_PAPER_DRAFT.md` / `.tex` / `.docx` | Independent Work paper drafts |
-| `299_final_report.tex` / `.pdf` | ECE 299 final report |
-| `poster.tex` | ECE 299 poster source (LaTeX; `puthesis_undergraduate.cls` is its class file) |
-| `ece299_poster.pptx` | ECE 299 poster (PowerPoint) |
+| `paper/RAVEN_RSS2026.pdf` | RAVEN paper (RSS 2026) |
+| `paper/IW_PAPER_FINAL.md` | Independent Work final paper |
+| `paper/299_final_report.tex` / `.pdf` | ECE 299 final report |
+| `paper/poster.tex` | ECE 299 poster source (LaTeX; `puthesis_undergraduate.cls` is its class file) |
+| `paper/ece299_poster.pptx` | ECE 299 poster (PowerPoint) |
 | `figures/` | Charts and figures used in the paper/poster |
 | `CONTRIBUTIONS.md` | Contributions write-up |
 | `RESEARCH_JOURNAL.md` | Research journal / progress log |
@@ -36,7 +35,7 @@ This decomposition — a fast embedding retriever for *recall* plus a VLM agent 
 
 ### This repository
 
-This is the **ReMEmbR / RAVEN framework implementation** plus an **independent evaluation of open-source VLMs** inside it (Edison Zhu, Princeton ECE Independent Work; adviser Prof. Dhruv Shah, mentor Yixun Hu — a RAVEN co-author). RAVEN's published evaluation mostly benchmarks *closed* VLMs (Gemini, GPT) and reports that mid-sized *open* VLMs can underperform an embedder-only floor. This work probes exactly where the VLM stops being optional: on a difficulty-stratified 19-question Habitat suite from the DARPA TIAMAT simulation harness, **embedder-only retrieval saturates at ~5–7/19**, while **adding the VLM agent on the *same* QQMM retriever lifts it to 15/19 (+42 pp)** — the entire gain concentrated on spatial, multi-step, and negation reasoning (levels L3–L5). See `IW_PAPER_FINAL.md` and the RAVEN paper PDF for the full study.
+This is the **ReMEmbR / RAVEN framework implementation** plus an **independent evaluation of open-source VLMs** inside it (Edison Zhu, Princeton ECE Independent Work; adviser Prof. Dhruv Shah, mentor Yixun Hu — a RAVEN co-author). RAVEN's published evaluation mostly benchmarks *closed* VLMs (Gemini, GPT) and reports that mid-sized *open* VLMs can underperform an embedder-only floor. This work probes exactly where the VLM stops being optional: on a difficulty-stratified 19-question Habitat suite from the DARPA TIAMAT simulation harness, **embedder-only retrieval saturates at ~5–7/19**, while **adding the VLM agent on the *same* QQMM retriever lifts it to 15/19 (+42 pp)** — the entire gain concentrated on spatial, multi-step, and negation reasoning (levels L3–L5). See `paper/IW_PAPER_FINAL.md` and the RAVEN paper PDF for the full study.
 
 ## Overview
 

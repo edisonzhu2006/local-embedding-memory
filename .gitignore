@@ -1,4 +1,4 @@
-# Large data directories
+# Data and outputs (kept out of the public repo)
 extracted_videos/
 outputs/
 output/
@@ -9,7 +9,6 @@ local-embeddings-memory/
 
 # Logs
 *.log
-run_output.log
 
 # Python
 __pycache__/
@@ -26,10 +25,3 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .cache/
-
-# data / outputs (kept out of the public repo)
-outputs/
-extracted_videos/
-trials/
-*.log
-.DS_Store
