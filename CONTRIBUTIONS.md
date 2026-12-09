@@ -39,7 +39,7 @@ Concretely the steps were:
 3. **Wired open-source VLMs into RAVEN.** Each model was served locally through Ollama and added as a `cfgs/vlms/*.yaml` config, so the same `remembr_static_eval_vlm.py` harness can swap reasoning backbones without code changes.
 4. **Ran per-model evaluations** end-to-end: retrieval traces, final answers, and retrieved frames all captured per-question under [outputs/smoke_v2/raven_results/20q/](outputs/smoke_v2/raven_results/20q/).
 5. **Embedder-only floor.** Ran CLIP ViT-L-14 and SigLIP-384 on the same 20 questions with no LLM at all, to separate retrieval quality from reasoning quality.
-6. **Qualitative readout.** Went through the retrieved-frame folders question-by-question to diagnose *why* a model was right/wrong, not just the coordinates — captured in [RESEARCH_JOURNAL.md](RESEARCH_JOURNAL.md) and [GEMMA4_31B_FINDINGS.md](outputs/smoke_v2/raven_results/20q/gemma4_31b_qqmm/GEMMA4_31B_FINDINGS.md).
+6. **Qualitative readout.** Went through the retrieved-frame folders question-by-question to diagnose *why* a model was right/wrong, not just the coordinates.
 
 ## Custom evaluation set (what I generated and why)
 
