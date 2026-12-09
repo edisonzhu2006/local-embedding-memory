@@ -25,3 +25,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .cache/
+
+# Local notes and duplicates
+/RESEARCH_JOURNAL.md
+/raven_system.png

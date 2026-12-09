@@ -1,409 +1,174 @@
-# ReMEmbR/RAVEN Framework - VLM Integration
+# Open-source VLMs in RAVEN robot memory
 
-Memory-augmented robot reasoning framework with Vision Language Models (VLMs) for navigation and object discovery.
+![Python 3.10](https://img.shields.io/badge/python-3.10-blue)
+![FAISS](https://img.shields.io/badge/memory-FAISS-4b8bbe)
+![Ollama](https://img.shields.io/badge/VLMs-Ollama-black)
 
-## Paper, Poster & Write-ups
+An evaluation of locally served, open-source vision-language models (Gemma,
+Qwen-VL) as the reasoning agent in RAVEN, a retrieval memory for robots. The
+robot's camera frames are embedded and stored with their position and time; a
+VLM answers questions about the trajectory by calling retrieval tools over
+that memory. The question here is where along a difficulty scale the VLM stops
+being optional, compared with plain embedding retrieval.
 
-This repository bundles the research write-ups alongside the code:
+Princeton ECE independent work by Edison Zhu, advised by Prof. Dhruv Shah and
+mentored by Yixun Hu (a RAVEN co-author). The base system is RAVEN
+(Hu et al., RSS 2026); this repo holds the evaluation harness, the configs and
+question suite added for it, and the write-ups.
 
-| File | Description |
-|------|-------------|
-| `paper/RAVEN_RSS2026.pdf` | RAVEN paper (RSS 2026) |
-| `paper/IW_PAPER_FINAL.md` | Independent Work final paper |
-| `paper/299_final_report.tex` / `.pdf` | ECE 299 final report |
-| `paper/poster.tex` | ECE 299 poster source (LaTeX; `puthesis_undergraduate.cls` is its class file) |
-| `paper/ece299_poster.pptx` | ECE 299 poster (PowerPoint) |
-| `figures/` | Charts and figures used in the paper/poster |
-| `CONTRIBUTIONS.md` | Contributions write-up |
-| `RESEARCH_JOURNAL.md` | Research journal / progress log |
-
-## What is RAVEN?
-
-**RAVEN** (Hu et al., RSS 2026 — *Long-Horizon Reasoning and Navigation with Visuo-Spatial-Temporal Memory*) is a retrieval-augmented memory system for embodied agents. As a robot moves through an environment, RAVEN turns its long trajectory into a queryable memory and then lets a vision-language model reason over it.
+- **Report:** [paper/IW_PAPER_FINAL.md](paper/IW_PAPER_FINAL.md) (independent work paper), [paper/299_final_report.pdf](paper/299_final_report.pdf) (ECE 299 report)
+- **Poster:** [paper/ece299_poster.pptx](paper/ece299_poster.pptx), LaTeX source in [paper/poster.tex](paper/poster.tex)
+- **Base system:** [paper/RAVEN_RSS2026.pdf](paper/RAVEN_RSS2026.pdf)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/edisonzhu2006/local-embedding-memory/main/raven_system.png" alt="RAVEN System: memory building (video sequence -> multimodal embedder -> visual embeddings + position/time -> memory database) and query (user question -> VLM with time/position/text retrieval tools -> generated answer with navigable coordinates)" width="80%" />
+  <img src="figures/raven_system.png" alt="RAVEN: frames are embedded with position and time into a memory database; a VLM answers questions by calling time, position and text retrieval tools" width="75%" />
 </p>
 
-**How it works:**
+## What it does
 
-1. **Build the memory.** Each frame the robot sees is encoded into a high-dimensional visual embedding and written to a vector database *together with its pose* (x, y, z position + orientation) *and its timestamp*. This pairing of appearance + location + time is the "visuo-spatial-temporal" memory.
-2. **Query it.** Given a natural-language question over the whole trajectory — e.g. *"Where did I last see the rubber duck?"*, *"What was next to the blue chair?"*, *"How long after entering the kitchen did I pass a fire extinguisher?"* — the system retrieves the most relevant frames (top-K) from the vector store.
-3. **Reason with a VLM agent.** A vision-language model acts as a **tool-using agent**: it inspects the retrieved frames, can issue follow-up retrievals to gather more evidence, and then produces an answer — typically grounded as a **coordinate (position) and time**, not just free text.
+- **Builds a memory** of a Habitat simulator trajectory from the DARPA TIAMAT
+  harness: each frame is embedded (QQMM-embed-v2, CLIP, SigLIP or DINOv3) and
+  stored in FAISS with its pose and timestamp.
+- **Runs open VLMs as the agent** through Ollama: Gemma 3 (1B to 27B),
+  Gemma 4 (26B, 31B), Qwen2.5-VL (3B, 32B) and Qwen3-VL 32B. Closed models
+  (GPT, Gemini via Google's API) are also supported.
+- **Compares against an embedder-only baseline** that answers with the top
+  retrieved frame and no VLM.
+- **Uses a five-level question suite** written for one scene:
+  L1 direct ("Where is the purple chair?"), L2 indirect ("Where can I sit down
+  comfortably?"), L3 spatial, L4 multi-step, L5 negation ("Find a chair that is
+  NOT in the kitchen"). See [test_questions_smoke.md](test_questions_smoke.md).
+- **Diagnoses failures** by reading the agent's tool calls and retrieved frames
+  per question, using the codes in [taxonomy/FAILURE_MODES.md](taxonomy/FAILURE_MODES.md).
 
-This decomposition — a fast embedding retriever for *recall* plus a VLM agent for *spatial/temporal/negation reasoning* — is what lets RAVEN answer multi-step questions over minutes-long trajectories that a pure retriever cannot.
+## Results
 
-### This repository
+19 graded questions, one Habitat trajectory, top-5 retrieval. A question counts
+as correct when the right frame is in the retrieved set (retrieval-level
+accuracy, as in the paper). From [paper/IW_PAPER_FINAL.md](paper/IW_PAPER_FINAL.md), sections 4.1 to 4.3.
 
-This is the **ReMEmbR / RAVEN framework implementation** plus an **independent evaluation of open-source VLMs** inside it (Edison Zhu, Princeton ECE Independent Work; adviser Prof. Dhruv Shah, mentor Yixun Hu — a RAVEN co-author). RAVEN's published evaluation mostly benchmarks *closed* VLMs (Gemini, GPT) and reports that mid-sized *open* VLMs can underperform an embedder-only floor. This work probes exactly where the VLM stops being optional: on a difficulty-stratified 19-question Habitat suite from the DARPA TIAMAT simulation harness, **embedder-only retrieval saturates at ~5–7/19**, while **adding the VLM agent on the *same* QQMM retriever lifts it to 15/19 (+42 pp)** — the entire gain concentrated on spatial, multi-step, and negation reasoning (levels L3–L5). See `paper/IW_PAPER_FINAL.md` and the RAVEN paper PDF for the full study.
+| setup | correct | GPU memory |
+|---|---|---|
+| QQMM-embed-v2, embedder only | 7 / 19 | |
+| Gemma 4 31B + QQMM | 15 / 19 | about 17.4 GB |
+| Gemma 3 27B + QQMM | 13 / 19 | 25.0 GB |
+| Qwen2.5-VL 32B + QQMM | 13 / 19 | 46.2 GB |
+| Qwen3-VL 32B + QQMM | 12 / 19 | 39.6 GB |
 
-## Overview
+- The four embedders tested (768 to 3584 dimensions) all land at 5 to 7 of 19.
+  A bigger embedder adds little; the agent adds 42 points on the same retriever.
+- The agent's gain is on spatial, multi-step and negation questions (L3 to L5).
+  On direct questions (L1) the embedder alone does about as well.
+- When the agent must also give the exact position, Gemma 4 31B gets 2 of 17
+  within 2 m. Most misses come from the answer step, not from reasoning: the
+  agent repeats the same query, answers in prose without coordinates, or
+  reports a position offset from the right frame.
+- Only 1 of 19 questions led the agent to use the time retriever on its own;
+  the position and time tools are rarely used.
 
-This framework provides multiple approaches for robot memory and reasoning:
-- **EmbedderOnlyAgent**: Pure embedding-based retrieval (fastest, no LLM)
-- **VLMNonAgent**: Direct VQA without reasoning loop (medium speed)
-- **ReMEmbRAgent**: Memory + LLM reasoning with tool calling (slower, more capable)
-- **RAVENAgent**: Advanced multi-modal reasoning with image tools (most capable)
+<p align="center">
+  <img src="figures/chart_lift.png" alt="Per-level accuracy of the QQMM embedder alone and four VLM agents on the same retriever" width="85%" />
+</p>
 
-## Components
+## Quick start
 
-### Agents
-
-| Agent | Description | Speed | Use Case |
-|-------|-------------|-------|----------|
-| **EmbedderOnlyAgent** | Pure embedding-based retrieval | ⚡⚡⚡ Fast | Quick position/time lookup |
-| **VLMNonAgent** | Direct VQA without reasoning | ⚡⚡ Medium | Simple visual questions |
-| **ReMEmbRAgent** | Memory + LLM tool calling | ⚡ Slow | Complex reasoning tasks |
-| **RAVENAgent** | Multi-modal with image tools | ⚡ Slow | Advanced reasoning + VQA |
-
-### VLM Backends
-
-**Closed APIs (High Quality):**
-- **OpenAI**: GPT-4V, GPT-5.2
-- **Google**: Gemini 2.5 Flash, Gemini 3 Pro
-
-**Open-Source (via Ollama):**
-- **Qwen VL**: qwen2.5vl-3b, qwen2.5vl-32b, qwen3-vl-32b
-- **Gemma**: gemma3-1b, gemma3-27b
-
-### Memory Backends
-
-- **FAISS**: Local vector database (recommended for dev)
-- **Milvus**: Distributed vector database (production)
-
-### Embedders
-
-| Embedder | Dimension | Type | Best For |
-|----------|-----------|------|----------|
-| **CLIP (ViT-H-14)** | 1024 | General | General vision tasks |
-| **QQMM (nav_qwen2)** | 3584 | Navigation | Robot navigation (SOTA) |
-| **DINOv3** | 1536 | Self-supervised | Visual features |
-| **Seed** | 2048 | Online API | Cloud-based embedding |
-| **Google Multimodal** | 2048 | Online API | Cloud-based embedding |
-
-## Installation
+Full environment setup, version pins, Ollama install and cluster notes are in
+[SETUP.md](SETUP.md). In short:
 
 ```bash
-# Core dependencies
-pip install torch transformers pillow pyyaml
-
-# VLM APIs
-pip install openai google-cloud-aiplatform volcengine-python-sdk
-
-# Vector database
-pip install faiss-cpu  # or faiss-gpu for CUDA
-pip install pymilvus  # optional, for Milvus backend
-
-# LangChain (for reasoning agents)
-pip install langchain==0.3.27 langgraph==0.4.0
-
-# QQMM embeddings (navigation-optimized)
-# Already included in this repo at agent/v2/remembr/qqmm/
+conda create -n remembr_cluster python=3.10 -y
+conda activate remembr_cluster
+pip install langchain==0.3.27 langchain-core==0.3.83 langgraph==0.3.34 \
+  transformers==4.44.2 "tokenizers>=0.19,<0.20" accelerate==0.34.2 \
+  langchain-ollama langchain-openai langchain-google-genai langchain-community \
+  langchain-huggingface open-clip-torch torch torchvision faiss-cpu \
+  qwen-vl-utils "numpy<2.0"
 ```
 
-## Quick Start
-
-### 1. Pure Embedding Retrieval (Fastest)
-
-```python
-from remembr.agents.embedder_only_agent import EmbedderOnlyAgent
-from remembr.embedder.embedders import VLMEmbeddings
-from remembr.memory.memory_factory import MemoryFactory
-
-# Initialize QQMM embedder (navigation-optimized)
-embedder = VLMEmbeddings(
-    backend="hf",
-    hf_model_id="youzexue/QQMM-embed-v2",
-    emb_dim=3584,
-    device="cuda"
-)
-
-# Create FAISS memory
-memory = MemoryFactory.create_memory(
-    backend="faiss",
-    embedder=embedder,
-    use_vlm_embedding=True,
-    dim=3584,
-    storage_path="./memory_storage"
-)
-
-# Initialize agent
-agent = EmbedderOnlyAgent()
-agent.set_memory(memory)
-
-# Query
-result = agent.query("Where is the rubber duck?")
-print(f"Position: {result.position}")
-print(f"Time: {result.time}")
-print(f"Confidence: {result.similarity_score}")
-```
-
-### 2. VLM Direct QA (Medium Speed)
-
-```python
-from remembr.agents.vlm_non_agent import VLMNonAgent
-
-# Using Gemini 2.5 Flash
-agent = VLMNonAgent(
-    vlm_backend="google",
-    model_id="gemini-2.5-flash",
-    prompt_folder="./remembr/prompts/darpa_vlm_prompts"
-)
-
-response = agent.query("Where did I see the blue chair?")
-print(response)
-```
-
-### 3. Full Reasoning Agent (Most Capable)
-
-```python
-from remembr.agents.raven_agent import RAVENAgent
-
-# Using GPT-4o with QQMM embeddings
-agent = RAVENAgent(
-    vlm_backend="openai",
-    model_id="gpt-4o",
-    embedder=embedder,
-    memory=memory,
-    prompt_folder="./remembr/prompts/darpa_vlm_prompts",
-    max_tool_calls=3
-)
-
-response = agent.query("Find the rubber duck and tell me what's next to it")
-print(response)
-```
-
-### 4. Using Captioners for Auto-Description
-
-```python
-from remembr.captioners.vila_captioner import VILACaptioner
-
-# Using OpenAI GPT-4o-mini for captioning
-captioner = VILACaptioner(api_key="your-openai-key")
-caption = captioner.caption_image("path/to/frame.jpg")
-print(f"Caption: {caption}")
-```
-
-## Configuration System
-
-The framework uses hierarchical YAML configs with inheritance via `_base_` key.
-
-### Loading VLM Configs
-
-```python
-from remembr.utils.util import load_yaml_with_base
-
-# Load VLM config (automatically resolves _base_ inheritance)
-config = load_yaml_with_base("cfgs/vlms/gf25.yaml")
-print(config)
-# Output: {'params': {'backend': 'google', 'model_id': 'gemini-2.5-flash', ...}}
-```
-
-### VLM Model Selection
+The trajectory frames (`extracted_videos/`) are not in the repo. The per-frame
+poses are in `position_data_habitat_smoke_v2.csv`. Convert the frames to the
+JSON format the harness reads:
 
 ```bash
-# Using config files
-python your_script.py --vlm_config cfgs/vlms/gf25.yaml  # Gemini 2.5 Flash
-python your_script.py --vlm_config cfgs/vlms/gpt52.yaml  # GPT-5.2
-python your_script.py --vlm_config cfgs/vlms/qwen25vl-32b.yaml  # Qwen VL (offline)
+python remembr_static_convertion_vlm.py \
+  --data_root ./extracted_videos --out_dir ./extracted_videos/smoke_v2 \
+  --splits smoke_full --no-auto-discover --fallback_index_time \
+  --position_csv ./position_data_habitat_smoke_v2.csv
 ```
 
-### Embedder Selection
+## Usage
+
+### Embedder-only baseline
 
 ```bash
-# Using config files
-python your_script.py --embedder_config cfgs/embedders/qqmm.yaml  # QQMM (SOTA)
-python your_script.py --embedder_config cfgs/embedders/clip.yaml  # CLIP
+python remembr_static_eval_vlm.py \
+  --model "embedder_only+none+hf+youzexue/QQMM-embed-v2+0+3584" \
+  --input_folder ./extracted_videos/smoke_v2 \
+  --qa_file ./test_questions_smoke_qa.json \
+  --caption_file ./extracted_videos/smoke_v2/frames.json \
+  --out_dir ./outputs/smoke_v2/embedder_only_results \
+  --memory_backend faiss --top_k 5 --device cuda
 ```
 
-### Agent Selection
+The CLIP and SigLIP baselines run through `run_custom_eval.py`:
 
 ```bash
-# Using config files
-python your_script.py --agent_config cfgs/agents/embedder_only.yaml
-python your_script.py --agent_config cfgs/agents/raven.yaml
+python run_custom_eval.py --models vitl14 vith14 siglip384
 ```
 
-## Environment Variables
+### RAVEN agent (needs `ollama serve` running)
 
 ```bash
-# OpenAI (for GPT models and captioning)
-export OPENAI_API_KEY="sk-..."
-
-# Google Cloud (for Gemini models)
-export GOOGLE_APPLICATION_CREDENTIALS="path/to/service-account.json"
-
-# Seed/Doubao (for Seed embeddings)
-export SEED_API_KEY="your-seed-key"
+python remembr_static_eval_vlm.py \
+  --model "remembr+gemma4:31b+hf+youzexue/QQMM-embed-v2+0+3584" \
+  --input_folder ./extracted_videos/smoke_v2 \
+  --qa_file ./test_questions_smoke_qa.json \
+  --caption_file ./extracted_videos/smoke_v2/frames.json \
+  --out_dir ./outputs/smoke_v2/raven_results \
+  --input_prompt_folder prompts/irs_vlm_prompts \
+  --memory_backend faiss --top_k 5 --device cuda:1 \
+  --add_score_info --debug
 ```
 
-## Advanced Usage
+With a Hugging Face embedder the `--model` string is
+`framework+llm+hf+model_id+layer+dim`. Swap the
+LLM for any Ollama tag (`gemma3:27b`, `qwen2.5vl:32b-q4_K_M`,
+`qwen3-vl:32b-instruct-q4_K_M`, ...); the tags used are listed in
+[`cfgs/vlms/`](cfgs/vlms/). For an OpenCLIP embedder use the `oc` backend,
+e.g. `remembr+gemma3:27b+oc+ViT-H-14+laion2b_s32b_b79k+1024`.
 
-### Custom Memory Backend
+| key | used for |
+|---|---|
+| `OPENAI_API_KEY` | GPT models |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Gemini models |
+| `SEED_API_KEY` | Seed online embedder |
 
-```python
-from remembr.memory.memory_factory import MemoryFactory
+## Layout
 
-# FAISS (local, file-based)
-memory = MemoryFactory.create_memory(
-    backend="faiss",
-    db_collection_name="my_robot_memory",
-    embedder=embedder,
-    use_vlm_embedding=True,
-    storage_path="./faiss_storage",
-    dim=3584,
-    retriever_k=5
-)
-
-# Milvus (distributed, production)
-memory = MemoryFactory.create_memory(
-    backend="milvus",
-    db_collection_name="robot_memory_prod",
-    embedder=embedder,
-    use_vlm_embedding=True,
-    db_ip="localhost",
-    db_port=19530,
-    dim=3584,
-    retriever_k=5
-)
-```
-
-### Batch Image Captioning
-
-```python
-from remembr.captioners.vila_captioner import VILACaptioner
-from PIL import Image
-
-captioner = VILACaptioner(api_key="your-key")
-
-# Batch processing
-images = [Image.open(f"frame_{i}.jpg") for i in range(10)]
-captions = [captioner.caption([img]) for img in images]
-```
-
-### QQMM with 4-bit Quantization (Save GPU Memory)
-
-```python
-from remembr.embedder.embedders import VLMEmbeddings
-
-embedder = VLMEmbeddings(
-    backend="hf",
-    hf_model_id="youzexue/QQMM-embed-v2",
-    emb_dim=3584,
-    device="cuda",
-    load_in_4bit=True  # Enable 4-bit quantization
-)
-```
-
-## Architecture Details
-
-### Memory Item Structure
-
-```python
-@dataclass
-class VLMMemoryItem:
-    caption: str  # Text description
-    time: float  # Unix timestamp
-    position: np.ndarray  # [x, y, z] position
-    theta: float  # Orientation angle
-    image_file_path: str  # Path to image
-    image_filenames: list  # List of related image files
-```
-
-### FAISS Memory Storage
-
-```
-./faiss_storage/
-├── my_robot_memory_text.index  # VLM embedding index
-├── my_robot_memory_position.index  # Position index
-├── my_robot_memory_time.index  # Time index
-└── my_robot_memory_metadata.json  # Metadata (captions, paths, etc.)
-```
-
-## Prompt Sets
-
-Available prompt sets in `remembr/prompts/`:
-
-- **darpa_vlm_prompts/**: DARPA competition tasks
-- **go1_vlm_prompts/**: Go1 robot tasks
-- **irs_vlm_prompts/**: Indoor robot scenarios
-- **fd_vlm_prompts/**: FindingDory benchmark (furniture/object manipulation)
-- **navqa_vlm_prompts/**: Navigation QA benchmark
-- **sim_real_vlm_prompts/**: Sim-to-Real transfer tasks
-
-Each prompt set contains:
-- `agent_system_prompt.txt` - Multi-turn reasoning with tools
-- `non_agent_system_prompt.txt` - Direct VQA without agent loop
-- `agent_gen_system_prompt.txt` - Agent-based generation
-- `generate_system_prompt.txt` - Direct generation
-
-## Performance Comparison
-
-| Approach | Speed | Quality | Memory Usage | Use Case |
-|----------|-------|---------|--------------|----------|
-| Embedder-Only | ⚡⚡⚡ | ⭐⭐ | Low | Quick lookups |
-| VLM Non-Agent | ⚡⚡ | ⭐⭐⭐ | Medium | Simple VQA |
-| ReMEmbR | ⚡ | ⭐⭐⭐⭐ | High | Complex reasoning |
-| RAVEN | ⚡ | ⭐⭐⭐⭐⭐ | High | Advanced multi-modal |
-
-## Troubleshooting
-
-### Import Errors
-
-```python
-# If you get "No module named 'remembr'"
-import sys
-sys.path.append('/path/to/darpa-tiamat-competition-code/agent/v2')
-```
-
-### CUDA Out of Memory
-
-```python
-# Use 4-bit quantization for QQMM
-embedder = VLMEmbeddings(..., load_in_4bit=True)
-
-# Or use smaller batch size
-embedder = VLMEmbeddings(..., batch_size=16)  # Default is 64
-```
-
-### FAISS Index Not Found
-
-```python
-# Ensure storage path exists
-from pathlib import Path
-Path("./faiss_storage").mkdir(parents=True, exist_ok=True)
-```
-
-## References
-
-- **ReMEmbR**: Memory-based reasoning framework
-- **RAVEN**: Long-horizon reasoning with visuo-spatial-temporal memory
-- **QQMM**: Navigation-optimized multimodal embeddings
-- **VLFM**: Vision-Language-Foundation Models for navigation
+| path | what |
+|---|---|
+| [`remembr/`](remembr/) | agents, embedders, FAISS and Milvus memory, retrieval tools, prompt sets |
+| [`qqmm/`](qqmm/) | QQMM navigation embedder model code |
+| [`cfgs/`](cfgs/), [`configs/`](configs/) | agent, embedder, VLM and dataset configs |
+| `remembr_static_eval_vlm.py` | main evaluation harness |
+| `remembr_static_convertion_vlm.py` | converts frames and poses into `frames.json` / `qa.json` |
+| `run_custom_eval.py` | embedder-only baselines for CLIP and SigLIP |
+| `generate_trial_frames.py` | copies the frames an eval run retrieved into a folder for review |
+| `test_questions_smoke.md`, `test_questions_smoke_qa.json` | the L1 to L5 question suite and its ground-truth positions |
+| `position_data_habitat_*.csv` | per-frame poses for the Habitat trajectories |
+| [`taxonomy/`](taxonomy/) | failure-mode codes used in the per-question reviews |
+| [`figures/`](figures/) | paper and poster figures with the scripts that draw them |
+| [`paper/`](paper/) | independent work paper, ECE 299 report and poster, RAVEN paper |
 
 ## Citation
 
-If you use this code, please cite the original papers:
+The base system:
 
 ```bibtex
-@article{raven2026,
-  title={RAVEN: Long-Horizon Reasoning and Navigation with Visuo-Spatial-Temporal Memory},
-  year={2026}
-}
-
-@article{qqmm2025,
-  title={QQMM: Qwen-based Navigation Memory Model},
-  year={2025}
+@inproceedings{hu2026raven,
+  title     = {RAVEN: Long-Horizon Reasoning and Navigation with a Visuo-Spatial-Temporal Memory},
+  author    = {Hu, Yixun and Zheng, Zifeng and Zha, Lehong and Xing, Chuan and Singh, Rajat and Hossain, Owais and Loquercio, Antonio and Shah, Dhruv},
+  booktitle = {Robotics: Science and Systems},
+  year      = {2026}
 }
 ```
-
-## License
-
-See the main repository LICENSE file. This module is part of the DARPA TIAMAT competition codebase.
-
-## Support
-
-For issues or questions:
-- Check existing code examples in `agent/v2/remembr_static_eval_vlm.py`
-- Review configuration examples in `agent/v2/cfgs/`
-- Consult prompt templates in `agent/v2/remembr/prompts/`
